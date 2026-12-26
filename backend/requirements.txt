@@ -1,0 +1,13 @@
+flask
+flask-cors
+pymongo
+deepface
+mtcnn
+tensorflow
+tf-keras
+Pillow
+numpy
+opencv-python-headless
+scipy
+python-dotenv
+flask-bcrypt
