@@ -58,7 +58,8 @@ def signin():
     username, password = data.get("username", "").strip().lower(), data.get("password", "")
     serializer = URLSafeTimedSerializer(os.getenv("FACTORY_SESSION_SECRET", "local-dev-factory-secret-change-me"), salt="factory-session")
     owner_username = _owner_username()
-    if username == owner_username and password == os.getenv("FACTORY_OWNER_PASSWORD", "pass123"):
+    owner_password = os.getenv("FACTORY_OWNER_PASSWORD", "")
+    if username == owner_username and owner_password and password == owner_password:
         user = {"username": owner_username, "role": "owner", "name": os.getenv("FACTORY_OWNER_NAME", "Yash")}
         return jsonify(success=True, user=user, token=serializer.dumps({"username": owner_username, "role": "owner"}))
     manager = _db().factory_managers.find_one({"username": username, "active": True})

@@ -1,5 +1,6 @@
 import unittest
 import sys
+from unittest.mock import patch
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -29,6 +30,8 @@ class MemoryCollection:
 
 class FactoryRouteTests(unittest.TestCase):
     def setUp(self):
+        self.owner_env = patch.dict("os.environ", {"FACTORY_OWNER_USERNAME": "yash", "FACTORY_OWNER_PASSWORD": "test-owner-password", "FACTORY_SESSION_SECRET": "test-session-secret"})
+        self.owner_env.start()
         self.db = SimpleNamespace(factories=MemoryCollection(), factory_managers=MemoryCollection())
         app = Flask(__name__)
         app.config["TESTING"] = True
@@ -36,8 +39,11 @@ class FactoryRouteTests(unittest.TestCase):
         app.register_blueprint(factory_bp)
         self.client = app.test_client()
 
+    def tearDown(self):
+        self.owner_env.stop()
+
     def test_owner_login_returns_signed_session(self):
-        response = self.client.post("/api/factory/signin", json={"username": "yash", "password": "pass123"})
+        response = self.client.post("/api/factory/signin", json={"username": "yash", "password": "test-owner-password"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json["user"]["role"], "owner")
         self.assertTrue(response.json["token"])
@@ -45,7 +51,7 @@ class FactoryRouteTests(unittest.TestCase):
     def test_factory_create_requires_owner_session(self):
         denied = self.client.post("/api/factory/factories", json={"name": "West Unit"})
         self.assertEqual(denied.status_code, 403)
-        login = self.client.post("/api/factory/signin", json={"username": "yash", "password": "pass123"})
+        login = self.client.post("/api/factory/signin", json={"username": "yash", "password": "test-owner-password"})
         created = self.client.post("/api/factory/factories", json={"name": "West Unit", "location": "Pune"}, headers={"Authorization": f"Bearer {login.json['token']}"})
         self.assertEqual(created.status_code, 201)
         self.assertEqual(len(self.db.factories.items), 1)
@@ -55,7 +61,7 @@ class FactoryRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
 
     def test_owner_can_create_manager_but_manager_cannot_create_factory(self):
-        owner = self.client.post("/api/factory/signin", json={"username": "yash", "password": "pass123"}).json["token"]
+        owner = self.client.post("/api/factory/signin", json={"username": "yash", "password": "test-owner-password"}).json["token"]
         created = self.client.post("/api/factory/managers", json={"name": "Ravi Kumar", "username": "ravi", "password": "safe-pass", "factory_ids": ["factory-1"]}, headers={"Authorization": f"Bearer {owner}"})
         self.assertEqual(created.status_code, 201)
         login = self.client.post("/api/factory/signin", json={"username": "ravi", "password": "safe-pass"})
